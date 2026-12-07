@@ -1,0 +1,9 @@
+services:
+  spotify-cli:
+    build: .
+    image: spotify-cli
+    env_file:
+      - path: .env
+        required: false   # `help` still works without keys
+    stdin_open: true
+    tty: true
