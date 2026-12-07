@@ -13,10 +13,13 @@ Spotify API endpoints used:
 import re
 import sys
 
+import questionary
+from rich import box
 from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 
 from spotify_cli import display
 from spotify_cli.client import get_client, get_market
@@ -25,8 +28,29 @@ NAME = "album"
 SUMMARY = "Show an album's tracks and total length"
 MAX_CHOICES = 5  # how many matching albums to offer the user
 PAGE_SIZE = 50  # Spotify sends at most 50 tracks per request
+CANCEL = -1  # value of the Cancel choice in the album picker
 
 console = Console()
+
+# Christmas colours, shared by the album menu, the album panel and the track table
+# (picked from the 256-colour palette, so the menu and the tables look the same)
+RED = "#D70000"
+GREEN = "#00AF5F"
+GOLD = "#FFAF00"
+GREY = "#9E9E9E"
+SNOW = "#FFFFFF"
+ORNAMENTS = "❄✦❅★"  # repeated along the garland lines
+
+MENU_STYLE = questionary.Style([
+    ("qmark", f"fg:{GOLD} bold"),
+    ("question", "bold"),
+    ("instruction", f"fg:{GREY} italic"),
+    ("pointer", f"fg:{GOLD} bold"),
+    ("highlighted", f"fg:{SNOW} bg:{RED} bold"),
+    ("text", f"fg:{GREEN}"),
+    ("separator", f"fg:{GOLD}"),
+    ("answer", f"fg:{GREEN} bold"),
+])
 
 
 def register(subparsers):
@@ -70,30 +94,58 @@ def find_albums(sp, name, artist=None):
     return (exact + partial)[:MAX_CHOICES]
 
 
-def choose_album(albums):
-    """Show the matching albums and ask the user to pick one.
+def garland(length=24):
+    """A line of snowflakes and stars in red, gold and green, like Christmas lights."""
+    line = Text()
+    colours = (RED, GOLD, GREEN)
+    for i in range(length):
+        line.append(ORNAMENTS[i % len(ORNAMENTS)] + " ", style=f"bold {colours[i % 3]}")
+    return line
 
-    Returns the chosen album, or None if the user types 0 to cancel.
+
+def choose_album(albums, name):
+    """Show the matching albums in a numbered menu and let the user pick one.
+
+    Move with the arrow keys or press a number, then press Enter.
+    Returns the chosen album, or None if the user picks Cancel or presses Ctrl+C.
     """
     if len(albums) == 1 or not sys.stdin.isatty():
         return albums[0]
 
-    print(f"Top {len(albums)} matches:")
-    rows = []
-    for number, album in enumerate(albums, start=1):
-        year = album["release_date"][:4]
-        rows.append([number, album["name"], display.names(album["artists"]), year])
-    display.table(rows, ["#", "Album", "Artist", "Year"])
+    header = (f"🎅 [bold {GOLD}]Found {len(albums)} albums for[/] "
+              f"[bold {SNOW}]\"{escape(name)}\"[/] 🎄")
+    console.print(garland())
+    console.print(Panel(header,
+                        subtitle=f"[{GREEN}]❄ pick one to unwrap ❄[/]",
+                        box=box.DOUBLE,
+                        border_style=RED,
+                        padding=(0, 2),
+                        expand=False))
 
-    while True:
-        answer = input(f"Choose 1-{len(albums)}, or 0 to cancel [1]: ").strip()
-        if answer == "":
-            return albums[0]
-        if answer == "0":
-            return None
-        if answer.isdigit() and 1 <= int(answer) <= len(albums):
-            return albums[int(answer) - 1]
-        print(f"Please type a number from 0 to {len(albums)}.")
+    name_width = max(len(album["name"]) for album in albums)
+    artist_width = max(len(display.names(album["artists"])) for album in albums)
+    choices = []
+    for number, album in enumerate(albums):
+        year = album["release_date"][:4]
+        artists = display.names(album["artists"]).ljust(artist_width)
+        title = f"🎁 {album['name'].ljust(name_width)}  {year}  {artists} "
+        choices.append(questionary.Choice(title=title, value=number))
+    choices.append(questionary.Separator("   ❄ ─────── ✦ ─────── ❄ ─────── ✦"))
+    choices.append(questionary.Choice(title="✖  Cancel", value=CANCEL, shortcut_key="0"))
+
+    answer = questionary.select(
+        "Which present would you like to unwrap?",
+        choices=choices,
+        instruction=f"(↑ ↓ or 1-{len(albums)}, then Enter)",
+        qmark="★",
+        pointer="➤",
+        use_shortcuts=True,
+        use_jk_keys=False,
+        style=MENU_STYLE,
+    ).ask()
+    if answer is None or answer == CANCEL:
+        return None
+    return albums[answer]
 
 
 def get_all_tracks(sp, album_id):
@@ -121,31 +173,44 @@ def total_length(ms):
 
 
 def show_album(album, tracks):
-    """Print the album's details and total length in a Rich panel."""
+    """Print the album's details and total length in a Christmas-style Rich panel."""
     total_ms = sum(track["duration_ms"] for track in tracks)
     lines = [
-        f"[bold]Artist:[/bold] {escape(display.names(album['artists']))}",
-        f"[bold]Type:[/bold] {album['album_type'].title()}   "
-        f"[bold]Released:[/bold] {album['release_date']}",
-        f"[bold]Tracks:[/bold] {len(tracks)}   "
-        f"[bold]Total length:[/bold] {total_length(total_ms)}",
+        f"[bold {GREEN}]Artist:[/] {escape(display.names(album['artists']))}",
+        f"[bold {GREEN}]Type:[/] {album['album_type'].title()}   "
+        f"[bold {GREEN}]Released:[/] {album['release_date']}",
+        f"[bold {GREEN}]Tracks:[/] {len(tracks)}   "
+        f"[bold {GREEN}]Total length:[/] [bold {GOLD}]{total_length(total_ms)}[/]",
     ]
     link = album["external_urls"].get("spotify")
     if link:
-        lines.append(f"[bold]Spotify:[/bold] {link}")
+        lines.append(f"[bold {GREEN}]Spotify:[/] {link}")
+    console.print(garland())
     console.print(Panel("\n".join(lines),
-                        title=f"[bold green]{escape(album['name'])}[/bold green]",
+                        title=f"🎄 [bold {GOLD}]{escape(album['name'])}[/] 🎄",
+                        subtitle=f"[{SNOW}]❄ Merry Christmas ❄[/]",
+                        box=box.DOUBLE,
+                        border_style=RED,
+                        padding=(1, 2),
                         expand=False))
 
 
 def show_tracks(tracks):
-    """Print the album's tracks in a Rich table."""
+    """Print the album's tracks in a Rich table with a total row at the bottom."""
     many_discs = any(track["disc_number"] > 1 for track in tracks)
-    table = Table()
-    table.add_column("#", justify="right", style="dim")
-    table.add_column("Title", style="cyan")
-    table.add_column("Artist")
-    table.add_column("Length", justify="right")
+    total_ms = sum(track["duration_ms"] for track in tracks)
+    table = Table(title=f"🎁 [bold {RED}]Tracklist[/] 🎁",
+                  box=box.ROUNDED,
+                  border_style=GREEN,
+                  header_style=f"bold {RED}",
+                  footer_style=f"bold {GOLD}",
+                  row_styles=["", "on #13261A"],
+                  show_footer=True)
+    table.add_column("#", justify="right", style=GOLD)
+    table.add_column("Title", style="bold", footer="Total")
+    table.add_column("Artist", style=GREEN)
+    table.add_column("Length", justify="right", style=GOLD,
+                     footer=display.duration(total_ms))
     for track in tracks:
         number = str(track["track_number"])
         if many_discs:
@@ -154,6 +219,8 @@ def show_tracks(tracks):
                       escape(display.names(track["artists"])),
                       display.duration(track["duration_ms"]))
     console.print(table)
+    console.print(garland())
+    console.print(f"🎅 [bold {RED}]Ho ho ho![/] [{SNOW}]Happy listening and Merry Christmas![/]")
 
 
 def run(args):
@@ -164,7 +231,7 @@ def run(args):
         print(f"No album found for '{args.name}'.", file=sys.stderr)
         return 1
 
-    chosen = choose_album(albums)
+    chosen = choose_album(albums, args.name)
     if chosen is None:
         print("No album selected. Tip: add --artist to narrow the search.")
         return 0
