@@ -1,4 +1,4 @@
-"""`artist`: show information about an artist and a list of their albums.
+"""`artist`: show an artist's info, a summary of their releases, and their albums.
 
 Example:
     spotify-cli artist "Taylor Swift"
@@ -22,6 +22,7 @@ NAME = "artist"
 SUMMARY = "Show an artist's info and albums, e.g. artist \"Taylor Swift\""
 
 ALBUM_TYPES = ("album", "single", "appears_on", "compilation")
+SUMMARY_TYPES = ("album", "single", "compilation")  # counted in the summary
 MAX_ALBUMS = 10  # Development Mode apps get at most 10 results per request
 
 console = Console()
@@ -80,12 +81,64 @@ def find_id(sp, name):
     return artists[0]["id"]
 
 
-def show_artist(artist):
-    """Print the artist's details in a Rich panel."""
-    genres = ", ".join(artist.get("genres") or []) or "-"
+def summarize(sp, artist_id):
+    """Count an artist's releases and find their first and latest release.
+
+    Spotify lists each release type newest first, so for every type we ask
+    for only the first item (newest, plus the total count) and the last item
+    (oldest). That is 2 small requests per type, even for huge catalogues.
+    Each type is asked for on its own because mixing types in one request
+    can skip releases when paging.
+
+    Returns a dict: counts per type, first_year, last_year, latest (release).
+    """
+    counts = {}
+    oldest_dates = []
+    newest = []
+    for group in SUMMARY_TYPES:
+        first = sp.artist_albums(artist_id, include_groups=group,
+                                 country=get_market(), limit=1)
+        total = first["total"]
+        counts[group] = total
+        if not total or not first["items"]:
+            continue
+        newest.append(first["items"][0])
+        last = sp.artist_albums(artist_id, include_groups=group,
+                                country=get_market(), limit=1, offset=total - 1)
+        items = last["items"] or first["items"]
+        oldest_dates.append(items[0]["release_date"])
+
+    latest = max(newest, key=lambda a: a["release_date"]) if newest else None
+    return {
+        "counts": counts,
+        "first_year": min(oldest_dates)[:4] if oldest_dates else None,
+        "last_year": latest["release_date"][:4] if latest else None,
+        "latest": latest,
+    }
+
+
+def show_artist(artist, summary):
+    """Print the artist's details and release summary in a Rich panel."""
+    lines = []
+    genres = ", ".join(artist.get("genres") or [])
+    if genres:  # Development Mode apps usually get no genres, so hide if empty
+        lines.append(f"[bold]Genres:[/bold] {genres}")
+
+    counts = summary["counts"]
+    lines.append("   ".join(f"[bold]{group.title()}s:[/bold] {counts.get(group, 0)}"
+                            for group in SUMMARY_TYPES))
+    if summary["latest"]:
+        latest = summary["latest"]
+        lines.append(f"[bold]Active:[/bold] {summary['first_year']} - "
+                     f"{summary['last_year']}   [bold]Latest:[/bold] "
+                     f"{latest['name']} ({latest['release_date']})")
+    else:
+        lines.append("[bold]Active:[/bold] -   [bold]Latest:[/bold] -")
+
     link = artist.get("external_urls", {}).get("spotify", "-")
-    body = f"[bold]Genres:[/bold] {genres}\n[bold]Spotify:[/bold] {link}"
-    console.print(Panel(body, title=f"[bold green]{artist['name']}[/bold green]",
+    lines.append(f"[bold]Spotify:[/bold] {link}")
+    console.print(Panel("\n".join(lines),
+                        title=f"[bold green]{artist['name']}[/bold green]",
                         expand=False))
 
 
@@ -128,6 +181,6 @@ def run(args):
         # Spotify search is fuzzy, so tell the user it is only the closest match
         console.print(f"[yellow]No exact match for \"{name}\", "
                       f"showing the closest result: {artist['name']}[/yellow]")
-    show_artist(artist)
+    show_artist(artist, summarize(sp, artist_id))
     show_albums(albums["items"], artist["name"])
     return 0
