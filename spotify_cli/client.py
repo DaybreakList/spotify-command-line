@@ -43,5 +43,10 @@ def get_client():
         )
 
     auth = SpotifyClientCredentials(client_id=client_id, client_secret=client_secret, cache_handler=MemoryCacheHandler())
-    _client = spotipy.Spotify(auth_manager=auth, requests_timeout=10, retries=3)
+    # No retries and no 429 in status_forcelist, on purpose: otherwise a 429
+    # (rate limit) makes spotipy silently wait for Spotify's Retry-After,
+    # which can be almost 24 hours. Now the error comes back right away and
+    # cli.py shows a clear message with how long Spotify asks us to wait.
+    _client = spotipy.Spotify(auth_manager=auth, requests_timeout=10, retries=0,
+                              status_forcelist=(500, 502, 503, 504))
     return _client

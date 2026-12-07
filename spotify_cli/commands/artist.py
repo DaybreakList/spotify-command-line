@@ -82,39 +82,25 @@ def find_id(sp, name):
 
 
 def summarize(sp, artist_id):
-    """Count an artist's releases and find their first and latest release.
+    """Count an artist's releases per type and find their latest release.
 
-    Spotify lists each release type newest first, so for every type we ask
-    for only the first item (newest, plus the total count) and the last item
-    (oldest). That is 2 small requests per type, even for huge catalogues.
-    Each type is asked for on its own because mixing types in one request
-    can skip releases when paging.
+    Spotify lists each release type newest first, so one request with
+    limit=1 per type gives both the total count and the newest release.
+    That is only 3 requests, even for artists with huge catalogues
+    (GET /artists/{id}/albums has a strict rate limit in Development Mode).
 
-    Returns a dict: counts per type, first_year, last_year, latest (release).
+    Returns a dict: counts (per type) and latest (the newest release or None).
     """
     counts = {}
-    oldest_dates = []
     newest = []
     for group in SUMMARY_TYPES:
-        first = sp.artist_albums(artist_id, include_groups=group,
-                                 country=get_market(), limit=1)
-        total = first["total"]
-        counts[group] = total
-        if not total or not first["items"]:
-            continue
-        newest.append(first["items"][0])
-        last = sp.artist_albums(artist_id, include_groups=group,
-                                country=get_market(), limit=1, offset=total - 1)
-        items = last["items"] or first["items"]
-        oldest_dates.append(items[0]["release_date"])
+        page = sp.artist_albums(artist_id, include_groups=group,
+                                country=get_market(), limit=1)
+        counts[group] = page["total"]
+        newest.extend(page["items"][:1])
 
     latest = max(newest, key=lambda a: a["release_date"]) if newest else None
-    return {
-        "counts": counts,
-        "first_year": min(oldest_dates)[:4] if oldest_dates else None,
-        "last_year": latest["release_date"][:4] if latest else None,
-        "latest": latest,
-    }
+    return {"counts": counts, "latest": latest}
 
 
 def show_artist(artist, summary):
@@ -127,13 +113,10 @@ def show_artist(artist, summary):
     counts = summary["counts"]
     lines.append("   ".join(f"[bold]{group.title()}s:[/bold] {counts.get(group, 0)}"
                             for group in SUMMARY_TYPES))
-    if summary["latest"]:
-        latest = summary["latest"]
-        lines.append(f"[bold]Active:[/bold] {summary['first_year']} - "
-                     f"{summary['last_year']}   [bold]Latest:[/bold] "
-                     f"{latest['name']} ({latest['release_date']})")
-    else:
-        lines.append("[bold]Active:[/bold] -   [bold]Latest:[/bold] -")
+    latest = summary["latest"]
+    if latest:
+        lines.append(f"[bold]Latest:[/bold] {latest['name']} "
+                     f"({latest['release_date']})")
 
     link = artist.get("external_urls", {}).get("spotify", "-")
     lines.append(f"[bold]Spotify:[/bold] {link}")
