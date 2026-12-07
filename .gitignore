@@ -1,0 +1,25 @@
+# Secrets
+.env
+
+# Virtual environments (never commit these)
+venv/
+.venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# spotipy token cache
+.cache
+.cache-*
