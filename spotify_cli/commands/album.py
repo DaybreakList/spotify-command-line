@@ -7,7 +7,7 @@ Example:
 Spotify API endpoints used:
     GET /search                 -> find albums whose name matches
     GET /albums/{id}            -> album details
-    GET /albums/{id}/tracks     -> every track of the album (page by page)
+    GET /albums/{id}/tracks     -> the next pages, only for albums with more than 50 tracks
 """
 
 import re
@@ -27,7 +27,6 @@ from spotify_cli.client import get_client, get_market
 NAME = "album"
 SUMMARY = "Show an album's tracks and total length"
 MAX_CHOICES = 5  # how many matching albums to offer the user
-PAGE_SIZE = 50  # Spotify sends at most 50 tracks per request
 CANCEL = -1  # value of the Cancel choice in the album picker
 
 console = Console()
@@ -153,13 +152,13 @@ def choose_album(albums, name):
     return albums[answer]
 
 
-def get_all_tracks(sp, album_id):
+def get_all_tracks(sp, album):
     """Return every track of an album.
 
-    Spotify sends the tracks in pages of up to 50, so we keep asking for
-    the next page until there is none left (big box sets have 100+ tracks).
+    The album from GET /albums/{id} already holds the first 50 tracks,
+    so we only ask GET /albums/{id}/tracks for the next pages of bigger albums.
     """
-    page = sp.album_tracks(album_id, limit=PAGE_SIZE, market=get_market())
+    page = album["tracks"]
     tracks = page["items"]
     while page["next"]:
         page = sp.next(page)
@@ -242,7 +241,7 @@ def run(args):
         return 0
 
     album = sp.album(chosen["id"], market=get_market())
-    tracks = get_all_tracks(sp, album["id"])
+    tracks = get_all_tracks(sp, album)
     console.print()
     show_album(album, tracks)
     show_tracks(tracks)
