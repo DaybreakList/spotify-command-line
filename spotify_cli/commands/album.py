@@ -1,7 +1,22 @@
-"""`album`: show an album's details, its track list and total length."""
+"""`album`: show an album's details, its track list and total length.
+
+Example:
+    spotify-cli album "Abbey Road"
+    spotify-cli album "Greatest Hits" --artist Queen
+
+Spotify API endpoints used:
+    GET /search                 -> find albums whose name matches
+    GET /albums/{id}            -> album details
+    GET /albums/{id}/tracks     -> every track of the album (page by page)
+"""
 
 import re
 import sys
+
+from rich.console import Console
+from rich.markup import escape
+from rich.panel import Panel
+from rich.table import Table
 
 from spotify_cli import display
 from spotify_cli.client import get_client, get_market
@@ -9,6 +24,9 @@ from spotify_cli.client import get_client, get_market
 NAME = "album"
 SUMMARY = "Show an album's tracks and total length"
 MAX_CHOICES = 5  # how many matching albums to offer the user
+PAGE_SIZE = 50  # Spotify sends at most 50 tracks per request
+
+console = Console()
 
 
 def register(subparsers):
@@ -23,7 +41,7 @@ def register(subparsers):
 def base_name(title):
     """Album name without edition notes, e.g. 'abbey road (remastered 2009)' -> 'abbey road'."""
     title = re.sub(r"\(.*?\)|\[.*?\]", "", title)  # "abbey road (remastered 2009)" → "abbey road "
-    title = title.split(" - ")[0]  # "thriller - 25th anniversary" → "thriller "
+    title = title.split(" - ")[0]  # "thriller - 25th anniversary" → "thriller"
     return title.strip()
 
 
@@ -78,8 +96,68 @@ def choose_album(albums):
         print(f"Please type a number from 0 to {len(albums)}.")
 
 
+def get_all_tracks(sp, album_id):
+    """Return every track of an album.
+
+    Spotify sends the tracks in pages of up to 50, so we keep asking for
+    the next page until there is none left (big box sets have 100+ tracks).
+    """
+    page = sp.album_tracks(album_id, limit=PAGE_SIZE, market=get_market())
+    tracks = page["items"]
+    while page["next"]:
+        page = sp.next(page)
+        tracks.extend(page["items"])
+    return tracks
+
+
+def total_length(ms):
+    """Total time in words like the Spotify app, e.g. '47 min 23 sec' or '1 hr 5 min'."""
+    seconds = ms // 1000
+    hours, seconds = divmod(seconds, 3600)
+    minutes, seconds = divmod(seconds, 60)
+    if hours:
+        return f"{hours} hr {minutes} min"
+    return f"{minutes} min {seconds} sec"
+
+
+def show_album(album, tracks):
+    """Print the album's details and total length in a Rich panel."""
+    total_ms = sum(track["duration_ms"] for track in tracks)
+    lines = [
+        f"[bold]Artist:[/bold] {escape(display.names(album['artists']))}",
+        f"[bold]Type:[/bold] {album['album_type'].title()}   "
+        f"[bold]Released:[/bold] {album['release_date']}",
+        f"[bold]Tracks:[/bold] {len(tracks)}   "
+        f"[bold]Total length:[/bold] {total_length(total_ms)}",
+    ]
+    link = album["external_urls"].get("spotify")
+    if link:
+        lines.append(f"[bold]Spotify:[/bold] {link}")
+    console.print(Panel("\n".join(lines),
+                        title=f"[bold green]{escape(album['name'])}[/bold green]",
+                        expand=False))
+
+
+def show_tracks(tracks):
+    """Print the album's tracks in a Rich table."""
+    many_discs = any(track["disc_number"] > 1 for track in tracks)
+    table = Table()
+    table.add_column("#", justify="right", style="dim")
+    table.add_column("Title", style="cyan")
+    table.add_column("Artist")
+    table.add_column("Length", justify="right")
+    for track in tracks:
+        number = str(track["track_number"])
+        if many_discs:
+            number = f"{track['disc_number']}-{number}"
+        table.add_row(number, escape(track["name"]),
+                      escape(display.names(track["artists"])),
+                      display.duration(track["duration_ms"]))
+    console.print(table)
+
+
 def run(args):
-    """Find the album the user asked for, let them pick one, and print its details."""
+    """Find the album the user asked for, let them pick one, and show its tracks."""
     sp = get_client()
     albums = find_albums(sp, args.name, args.artist)
     if not albums:
@@ -92,9 +170,8 @@ def run(args):
         return 0
 
     album = sp.album(chosen["id"], market=get_market())
-    print()
-    print(album["name"], "-", display.names(album["artists"]))
-    url = album["external_urls"].get("spotify")
-    if url:
-        print(url)
+    tracks = get_all_tracks(sp, album["id"])
+    console.print()
+    show_album(album, tracks)
+    show_tracks(tracks)
     return 0
