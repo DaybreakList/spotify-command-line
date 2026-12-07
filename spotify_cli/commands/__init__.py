@@ -6,11 +6,12 @@ To add a feature:
 The order of COMMANDS is the order shown by `help`.
 """
 
-from spotify_cli.commands import artist, check, help
+from spotify_cli.commands import artist, check, help, track
 
 COMMANDS = [
     help,
     check,
     artist,
+    track,
     # Members: add your feature module here, e.g. search, artist, album ...
 ]
