@@ -33,23 +33,28 @@ CANCEL = -1  # value of the Cancel choice in the album picker
 console = Console()
 
 # Christmas colours, shared by the album menu, the album panel and the track table
-# (picked from the 256-colour palette, so the menu and the tables look the same)
-RED = "#D70000"
-GREEN = "#00AF5F"
-GOLD = "#FFAF00"
+RED = "#E23D28"
+GREEN = "#2FA84F"
+GOLD = "#F8B229"
 GREY = "#9E9E9E"
 SNOW = "#FFFFFF"
+
+# The menu can only show the 256-colour palette, so it uses the nearest
+# palette colours (otherwise the red highlight bar turns orange).
+MENU_RED = "#D70000"
+MENU_GREEN = "#00AF5F"
+MENU_GOLD = "#FFAF00"
 ORNAMENTS = "❄✦❅★"  # repeated along the garland lines
 
 MENU_STYLE = questionary.Style([
-    ("qmark", f"fg:{GOLD} bold"),
+    ("qmark", f"fg:{MENU_GOLD} bold"),
     ("question", "bold"),
     ("instruction", f"fg:{GREY} italic"),
-    ("pointer", f"fg:{GOLD} bold"),
-    ("highlighted", f"fg:{SNOW} bg:{RED} bold"),
-    ("text", f"fg:{GREEN}"),
-    ("separator", f"fg:{GOLD}"),
-    ("answer", f"fg:{GREEN} bold"),
+    ("pointer", f"fg:{MENU_GOLD} bold"),
+    ("highlighted", f"fg:{SNOW} bg:{MENU_RED} bold"),
+    ("text", f"fg:{MENU_GREEN}"),
+    ("separator", f"fg:{MENU_GOLD}"),
+    ("answer", f"fg:{MENU_GREEN} bold"),
 ])
 
 
