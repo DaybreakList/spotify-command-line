@@ -10,8 +10,11 @@ Spotify API endpoint used:
 """
 
 import argparse
+import re
+import unicodedata
 
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from spotify_cli import display
@@ -33,7 +36,7 @@ def result_limit(value):
     except ValueError:
         raise argparse.ArgumentTypeError(f"'{value}' is not a number")
     if number < 1:
-        raise argparse.ArgumentTypeError(f"must be 1 or more")
+        raise argparse.ArgumentTypeError("must be 1 or more")
     return number
 
 
@@ -50,20 +53,32 @@ def register(subparsers):
                         help=f"number of results, 1-{MAX_RESULTS} (default {MAX_RESULTS})")
     parser.set_defaults(func=run)
 
+
+def normalize(text):
+    """Make text easy to compare: lower case, no accents, no punctuation.
+
+    e.g. "Beyoncé" -> "beyonce", "Don't Stop" -> "dont stop"
+    """
+    text = unicodedata.normalize("NFKD", text.casefold())
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.sub(r"[^\w\s]", "", text)
+
+
 def matches(item, words, kind):
     """True if every word the user typed appears in the result.
 
     Spotify search is fuzzy and almost always returns something, even for
     nonsense like "zzqq". We look for the words in the name, the artists
-    and (for tracks) the album name, ignoring upper/lower case.
+    and (for tracks) the album name, ignoring case, accents and punctuation.
     """
     text = item["name"]
     if kind != "artist":
         text += " " + display.names(item["artists"])
     if kind == "track":
         text += " " + item["album"]["name"]
-    text = text.casefold()
+    text = normalize(text)
     return all(word in text for word in words)
+
 
 def remove_duplicates(items, kind):
     """Drop results that look the same to the user.
@@ -94,9 +109,10 @@ def track_table(tracks):
     table.add_column("Album")
     table.add_column("Length", justify="right")
     for number, track in enumerate(tracks, start=1):
-        title = track["name"] + (" [red](E)[/red]" if track.get("explicit") else "")
-        table.add_row(str(number), title, display.names(track["artists"]),
-                      track["album"]["name"], display.duration(track["duration_ms"]))
+        # escape() stops names like "[/x]" being read as Rich markup
+        title = escape(track["name"]) + (" [red](E)[/red]" if track.get("explicit") else "")
+        table.add_row(str(number), title, escape(display.names(track["artists"])),
+                      escape(track["album"]["name"]), display.duration(track["duration_ms"]))
     return table
 
 
@@ -108,7 +124,7 @@ def artist_table(artists):
     table.add_column("Spotify link", overflow="fold")
     for number, artist in enumerate(artists, start=1):
         link = artist.get("external_urls", {}).get("spotify", "-")
-        table.add_row(str(number), artist["name"], link)
+        table.add_row(str(number), escape(artist["name"]), escape(link))
     return table
 
 
@@ -122,7 +138,7 @@ def album_table(albums):
     table.add_column("Year")
     table.add_column("Tracks", justify="right")
     for number, album in enumerate(albums, start=1):
-        table.add_row(str(number), album["name"], display.names(album["artists"]),
+        table.add_row(str(number), escape(album["name"]), escape(display.names(album["artists"])),
                       album["album_type"].title(), album["release_date"][:4],
                       str(album.get("total_tracks", "-")))
     return table
@@ -148,19 +164,23 @@ def run(args):
         args.limit = MAX_RESULTS
 
     sp = get_client()
-    result = sp.search(q=query, type=args.type, limit=args.limit, market=get_market())
+    # Always ask for MAX_RESULTS (still one request) so that after filtering
+    # and removing duplicates we can usually still show -n results.
+    result = sp.search(q=query, type=args.type, limit=MAX_RESULTS, market=get_market())
     items = [item for item in result[args.type + "s"]["items"] if item]  # skip empty slots
-    words = query.casefold().split()
-    items = [item for item in items if matches(item, words, args.type)]
+    if ":" not in query:  # skip the filter for Spotify syntax like artist:queen
+        words = normalize(query).split()
+        items = [item for item in items if matches(item, words, args.type)]
 
     if not items:
-        console.print(f"[yellow]No {args.type}s found for \"{query}\".[/yellow] "
+        console.print(f"[yellow]No {args.type}s found for \"{escape(query)}\".[/yellow] "
                       "Check the spelling or try another --type.")
-        return 0
+        return 1
 
     items, removed = remove_duplicates(items, args.type)
+    items = items[:args.limit]
     table = TABLES[args.type](items)
-    table.title = f"{args.type.title()}s matching \"{query}\""
+    table.title = f"{args.type.title()}s matching \"{escape(query)}\""
     console.print(table)
 
     summary = f"Showing {len(items)} {args.type}(s)"
