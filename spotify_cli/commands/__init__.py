@@ -6,7 +6,7 @@ To add a feature:
 The order of COMMANDS is the order shown by `help`.
 """
 
-from spotify_cli.commands import album, artist, check, help, list, search
+from spotify_cli.commands import album, artist, check, help, list, search, track
 
 COMMANDS = [
     help,
@@ -15,4 +15,5 @@ COMMANDS = [
     check,
     album,
     artist,
+    track,
 ]
