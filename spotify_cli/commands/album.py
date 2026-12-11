@@ -30,6 +30,7 @@ MAX_CHOICES = 5  # how many matching albums to offer the user
 CANCEL = -1  # value of the Cancel choice in the album picker
 
 console = Console()
+err_console = Console(stderr=True)  # for error messages
 
 # Christmas colours, shared by the album menu, the album panel and the track table
 RED = "#E23D28"
@@ -60,7 +61,8 @@ MENU_STYLE = questionary.Style([
 def register(subparsers):
     """Add the `album` command and its options to the command-line parser."""
     parser = subparsers.add_parser(NAME, help=SUMMARY, description=SUMMARY)
-    parser.add_argument("name", help='album name to search for, e.g. "Merry Christmas"')
+    parser.add_argument("name", nargs="+",
+                        help='album name to search for, e.g. "Merry Christmas"')
     parser.add_argument("-a", "--artist",
                         help="artist name, to pick the right album when many share a name")
     parser.set_defaults(func=run)
@@ -229,13 +231,18 @@ def show_tracks(tracks):
 
 def run(args):
     """Find the album the user asked for, let them pick one, and show its tracks."""
-    sp = get_client()
-    albums = find_albums(sp, args.name, args.artist)
-    if not albums:
-        print(f"No album found for '{args.name}'.", file=sys.stderr)
+    name = " ".join(args.name).strip()
+    if not name:
+        err_console.print('[bold red]Please give an album name, e.g. album "Merry Christmas"[/]')
         return 1
 
-    chosen = choose_album(albums, args.name)
+    sp = get_client()
+    albums = find_albums(sp, name, args.artist)
+    if not albums:
+        print(f"No album found for '{name}'.", file=sys.stderr)
+        return 1
+
+    chosen = choose_album(albums, name)
     if chosen is None:
         print("No album selected. Tip: add --artist to narrow the search.")
         return 0
