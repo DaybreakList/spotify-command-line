@@ -64,7 +64,8 @@ def register(subparsers):
     parser.add_argument("name", nargs="+",
                         help='album name to search for, e.g. "Merry Christmas"')
     parser.add_argument("-a", "--artist",
-                        help="artist name, to pick the right album when many share a name")
+                        help="artist name, to pick the right album when many share a name "
+                             "(use quotes for names with spaces)")
     parser.set_defaults(func=run)
 
 
