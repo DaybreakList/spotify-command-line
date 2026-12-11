@@ -35,8 +35,8 @@ def result_limit(value):
         number = int(value)
     except ValueError:
         raise argparse.ArgumentTypeError(f"'{value}' is not a number")
-    if number < 1:
-        raise argparse.ArgumentTypeError("must be 1 or more")
+    if number < 1 or number > MAX_RESULTS:
+        raise argparse.ArgumentTypeError("must be between 1 and 10")
     return number
 
 
@@ -158,10 +158,6 @@ def run(args):
     if not query:
         console.print('[red]Please type something to search for, e.g. search "hello"[/red]')
         return 1
-    if args.limit > MAX_RESULTS:
-        console.print(f"[yellow]Spotify allows at most {MAX_RESULTS} results, "
-                      f"so using -n {MAX_RESULTS}.[/yellow]")
-        args.limit = MAX_RESULTS
 
     sp = get_client()
     # Always ask for MAX_RESULTS (still one request) so that after filtering
