@@ -311,12 +311,12 @@ requirements.txt     dependency ของ Python
 
 ## สมาชิกและหน้าที่
 
-| ชื่อ | GitHub | คำสั่งที่ทำ | รายละเอียดงาน |
-|---|---|---|---|
-| Kitthikan Metheekulsumet | [@hansera1](https://github.com/hansera1) | `help`, `list`, `check`, `search` | วางโครงสร้างโปรเจกต์ ตั้งค่า Docker เชื่อมต่อ Spotify API และทำระบบค้นหา |
-| Punnawich Sootthimoke | [@Gj-345](https://github.com/Gj-345) | `artist` | ข้อมูลศิลปิน สรุปและรายการผลงาน และการแจ้งเตือนเมื่อเรียก API ถี่เกินไป |
-| Rawirot Manakid | [@Rawirot-ux](https://github.com/Rawirot-ux) | `album` | รายชื่อเพลงและความยาวรวมของอัลบั้ม และเมนูเลือกอัลบั้ม |
-| Pooripat Sainatr | [@DaybreakList](https://github.com/DaybreakList) | `track` | รายละเอียดของเพลงและเพลงอื่นที่ชื่อตรงกัน และเป็นเจ้าของ repository |
+| เลขทะเบียน | ชื่อ | GitHub | คำสั่งที่ทำ | รายละเอียดงาน |
+|---|---|---|---|---|
+| 6710615037 | Kitthikan Metheekulsumet | [@hansera1](https://github.com/hansera1) | `help`, `list`, `check`, `search` | วางโครงสร้างโปรเจกต์ ตั้งค่า Docker เชื่อมต่อ Spotify API และทำระบบค้นหา |
+| 6710685030 | Punnawich Sootthimoke | [@Gj-345](https://github.com/Gj-345) | `artist` | ข้อมูลศิลปิน สรุปและรายการผลงาน และการแจ้งเตือนเมื่อเรียก API ถี่เกินไป |
+| 6710615227 | Rawirot Manakid | [@Rawirot-ux](https://github.com/Rawirot-ux) | `album` | รายชื่อเพลงและความยาวรวมของอัลบั้ม และเมนูเลือกอัลบั้ม |
+| 6710615193 | Pooripat Sainatr | [@DaybreakList](https://github.com/DaybreakList) | `track` | รายละเอียดของเพลงและเพลงอื่นที่ชื่อตรงกัน และเป็นเจ้าของ repository |
 
 ## License
 
