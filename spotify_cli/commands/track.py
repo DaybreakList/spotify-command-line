@@ -80,8 +80,12 @@ def show_track(track):
         f"[bold]Length:[/bold] {display.duration(track.get('duration_ms'))}",
     ]
     if track.get("track_number") is not None and album.get("total_tracks"):
-        lines.append(f"[bold]Position:[/bold] track {track['track_number']} "
-                     f"of {album['total_tracks']}")
+        disc = track.get("disc_number") or 1
+        if disc > 1:  # numbering restarts on each disc, so "of <total>" would be wrong
+            position = f"disc {disc}, track {track['track_number']}"
+        else:
+            position = f"track {track['track_number']} of {album['total_tracks']}"
+        lines.append(f"[bold]Position:[/bold] {position}")
     if track.get("explicit"):
         lines.append("[bold]Explicit:[/bold] yes")
     link = (track.get("external_urls") or {}).get("spotify")
@@ -92,9 +96,31 @@ def show_track(track):
                         expand=False))
 
 
+def song_key(track):
+    """What makes two results look like the same song: title and artists."""
+    return (track["name"].casefold(),
+            display.names(track.get("artists")).casefold())
+
+
+def other_songs(tracks, chosen_id):
+    """Drop the chosen song and any repeats, keeping one per title and artist.
+
+    Spotify often returns the same song several times (single, album,
+    compilations), which would fill the table with identical rows.
+    """
+    seen = {song_key(t) for t in tracks if t["id"] == chosen_id}
+    others = []
+    for t in tracks:
+        key = song_key(t)
+        if key not in seen:
+            seen.add(key)
+            others.append(t)
+    return others
+
+
 def show_matches(tracks, chosen_id, limit):
     """Print other songs from the search in a table (skips the chosen one)."""
-    others = [t for t in tracks if t["id"] != chosen_id][:limit]
+    others = other_songs(tracks, chosen_id)[:limit]
     if not others:
         return
     table = Table(title="Other matches")
@@ -105,9 +131,9 @@ def show_matches(tracks, chosen_id, limit):
     table.add_column("Length", justify="right")
     for number, t in enumerate(others, start=1):
         table.add_row(str(number), escape(t["name"]),
-                    escape(display.names(t.get("artists"))),
-                    escape((t.get("album") or {}).get("name", "-")),
-                    display.duration(t.get("duration_ms")))
+                      escape(display.names(t.get("artists"))),
+                      escape((t.get("album") or {}).get("name", "-")),
+                      display.duration(t.get("duration_ms")))
     console.print(table)
 
 
