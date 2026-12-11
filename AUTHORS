@@ -1,7 +1,7 @@
 # Group members of spotify-command-line (CN330)
-# Format: Name <GitHub username> - feature / branch
+# Format: Name <GitHub username> - student ID - feature / branch
 
-Hansera1 <hansera1> - project setup (help, Docker, Spotify client)
-TODO: Member 2 <github-username> - feature: ...
-TODO: Member 3 <github-username> - feature: ...
-TODO: Member 4 <github-username> - feature: ...
+Kitthikan Metheekulsumet <hansera1> - 6710615037 - features: help, list, search; Docker, Spotify client (branches setup, list, search)
+Punnawich Sootthimoke <Gj-345> - 6710685030 - feature: artist (branch artist)
+Rawirot Manakid <Rawirot-ux> - 6710615227 - feature: album (branch album)
+Pooripat Sainatr <DaybreakList> - 6710615193 - feature: track (branch track)
