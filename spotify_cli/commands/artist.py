@@ -13,9 +13,9 @@ Spotify API endpoints used:
 import argparse
 
 from rich.console import Console
-from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 
 from spotify_cli.client import get_client, get_market
 
@@ -27,6 +27,9 @@ SUMMARY_TYPES = ("album", "single", "compilation")  # counted in the summary
 MAX_ALBUMS = 10  # Development Mode apps get at most 10 results per request
 
 console = Console()
+
+# Names typed by the user or sent by Spotify are printed as Text, not as markup
+# strings, so characters like [ ] and \ are shown exactly as they are.
 
 
 def album_limit(value):
@@ -109,36 +112,37 @@ def show_artist(artist, summary):
     lines = []
     genres = ", ".join(artist.get("genres") or [])
     if genres:  # Development Mode apps usually get no genres, so hide if empty
-        lines.append(f"[bold]Genres:[/bold] {escape(genres)}")
+        lines.append(Text.assemble(("Genres:", "bold"), f" {genres}"))
 
     counts = summary["counts"]
-    lines.append("   ".join(f"[bold]{group.title()}s:[/bold] {counts.get(group, 0)}"
-                            for group in SUMMARY_TYPES))
+    lines.append(Text("   ").join(
+        Text.assemble((f"{group.title()}s:", "bold"), f" {counts.get(group, 0)}")
+        for group in SUMMARY_TYPES))
     latest = summary["latest"]
     if latest:
-        lines.append(f"[bold]Latest:[/bold] {escape(latest['name'])} "
-                     f"({latest['release_date']})")
+        lines.append(Text.assemble(
+            ("Latest:", "bold"), f" {latest['name']} ({latest['release_date']})"))
 
     link = artist.get("external_urls", {}).get("spotify", "-")
-    lines.append(f"[bold]Spotify:[/bold] {link}")
-    console.print(Panel("\n".join(lines),
-                        title=f"[bold green]{escape(artist['name'])}[/bold green]",
+    lines.append(Text.assemble(("Spotify:", "bold"), f" {link}"))
+    console.print(Panel(Text("\n").join(lines),
+                        title=Text(artist["name"], style="bold green"),
                         expand=False))
 
 
 def show_albums(albums, artist_name):
     """Print the artist's albums in a Rich table."""
     if not albums:
-        console.print(f"[yellow]{escape(artist_name)} has no releases of this type.[/yellow]")
+        console.print(Text(f"{artist_name} has no releases of this type.", style="yellow"))
         return
-    table = Table(title=f"Releases by {escape(artist_name)}")
+    table = Table(title=Text(f"Releases by {artist_name}", style="table.title"))
     table.add_column("#", justify="right", style="dim")
     table.add_column("Title", style="cyan")
     table.add_column("Type")
     table.add_column("Released")
     table.add_column("Tracks", justify="right")
     for number, album in enumerate(albums, start=1):
-        table.add_row(str(number), escape(album["name"]), album["album_type"].title(),
+        table.add_row(str(number), Text(album["name"]), album["album_type"].title(),
                       album.get("release_date", "-"),
                       str(album.get("total_tracks", "-")))
     console.print(table)
@@ -154,8 +158,8 @@ def run(args):
     sp = get_client()
     artist_id = find_id(sp, name)
     if artist_id is None:
-        console.print(f"[red]No artist found for \"{escape(name)}\".[/red] "
-                      "Check the spelling and try again.")
+        console.print(Text.assemble((f'No artist found for "{name}".', "red"),
+                                    " Check the spelling and try again."))
         return 1
 
     artist = sp.artist(artist_id)
@@ -163,8 +167,8 @@ def run(args):
                               country=get_market(), limit=args.limit)
     if artist["name"].lower() != name.lower():
         # Spotify search is fuzzy, so tell the user it is only the closest match
-        console.print(f"[yellow]No exact match for \"{escape(name)}\", "
-                      f"showing the closest result: {escape(artist['name'])}[/yellow]")
+        console.print(Text(f'No exact match for "{name}", '
+                           f"showing the closest result: {artist['name']}", style="yellow"))
     show_artist(artist, summarize(sp, artist_id))
     show_albums(albums["items"], artist["name"])
     return 0
