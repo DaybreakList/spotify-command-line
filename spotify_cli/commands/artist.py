@@ -13,6 +13,7 @@ Spotify API endpoints used:
 import argparse
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
@@ -108,36 +109,36 @@ def show_artist(artist, summary):
     lines = []
     genres = ", ".join(artist.get("genres") or [])
     if genres:  # Development Mode apps usually get no genres, so hide if empty
-        lines.append(f"[bold]Genres:[/bold] {genres}")
+        lines.append(f"[bold]Genres:[/bold] {escape(genres)}")
 
     counts = summary["counts"]
     lines.append("   ".join(f"[bold]{group.title()}s:[/bold] {counts.get(group, 0)}"
                             for group in SUMMARY_TYPES))
     latest = summary["latest"]
     if latest:
-        lines.append(f"[bold]Latest:[/bold] {latest['name']} "
+        lines.append(f"[bold]Latest:[/bold] {escape(latest['name'])} "
                      f"({latest['release_date']})")
 
     link = artist.get("external_urls", {}).get("spotify", "-")
     lines.append(f"[bold]Spotify:[/bold] {link}")
     console.print(Panel("\n".join(lines),
-                        title=f"[bold green]{artist['name']}[/bold green]",
+                        title=f"[bold green]{escape(artist['name'])}[/bold green]",
                         expand=False))
 
 
 def show_albums(albums, artist_name):
     """Print the artist's albums in a Rich table."""
     if not albums:
-        console.print(f"[yellow]{artist_name} has no releases of this type.[/yellow]")
+        console.print(f"[yellow]{escape(artist_name)} has no releases of this type.[/yellow]")
         return
-    table = Table(title=f"Releases by {artist_name}")
+    table = Table(title=f"Releases by {escape(artist_name)}")
     table.add_column("#", justify="right", style="dim")
     table.add_column("Title", style="cyan")
     table.add_column("Type")
     table.add_column("Released")
     table.add_column("Tracks", justify="right")
     for number, album in enumerate(albums, start=1):
-        table.add_row(str(number), album["name"], album["album_type"].title(),
+        table.add_row(str(number), escape(album["name"]), album["album_type"].title(),
                       album.get("release_date", "-"),
                       str(album.get("total_tracks", "-")))
     console.print(table)
@@ -153,7 +154,7 @@ def run(args):
     sp = get_client()
     artist_id = find_id(sp, name)
     if artist_id is None:
-        console.print(f"[red]No artist found for \"{name}\".[/red] "
+        console.print(f"[red]No artist found for \"{escape(name)}\".[/red] "
                       "Check the spelling and try again.")
         return 1
 
@@ -162,8 +163,8 @@ def run(args):
                               country=get_market(), limit=args.limit)
     if artist["name"].lower() != name.lower():
         # Spotify search is fuzzy, so tell the user it is only the closest match
-        console.print(f"[yellow]No exact match for \"{name}\", "
-                      f"showing the closest result: {artist['name']}[/yellow]")
+        console.print(f"[yellow]No exact match for \"{escape(name)}\", "
+                      f"showing the closest result: {escape(artist['name'])}[/yellow]")
     show_artist(artist, summarize(sp, artist_id))
     show_albums(albums["items"], artist["name"])
     return 0
